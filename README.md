@@ -129,3 +129,4 @@ clinic-management/
 | payment | 缴费记录表 |
 | arrears | 欠费记录表 |
 | sys_log | 系统操作日志表 |
+# label-02506
