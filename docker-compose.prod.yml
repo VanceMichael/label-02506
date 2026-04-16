@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    platform: linux/amd64
+    container_name: clinic-mysql-prod
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: clinic_db_prod
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:3309:3306"
+    volumes:
+      - mysql_prod_data:/var/lib/mysql
+      - ./backup:/backup
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - clinic-prod-network
+
+  backend:
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER}/clinic-management:${IMAGE_TAG:-latest}
+    container_name: clinic-backend-prod
+    restart: always
+    ports:
+      - "127.0.0.1:8083:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/clinic_db_prod?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      TZ: Asia/Shanghai
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - clinic-prod-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: clinic-nginx-prod
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d
+      - ./nginx/ssl:/etc/nginx/ssl
+      - ./nginx/logs:/var/log/nginx
+    depends_on:
+      - backend
+    networks:
+      - clinic-prod-network
+
+volumes:
+  mysql_prod_data:
+
+networks:
+  clinic-prod-network:
+    driver: bridge
